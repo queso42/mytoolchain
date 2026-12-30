@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check toolconf exists
         run: test -f toolconf || { echo "::error::toolconf missing at repo root"; exit 1; }

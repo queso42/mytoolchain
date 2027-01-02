@@ -8,7 +8,6 @@ on:
 
 env:
   CT_NG_TAG: crosstool-ng-1.29.0
-  BOOTLIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/aarch64--musl--stable-2026.08-1.tar.xz
 
 jobs:
   build:
@@ -33,16 +32,6 @@ jobs:
             libncurses-dev python3-dev autoconf automake libtool wget curl bzip2 \
             xz-utils unzip patch rsync git cpio file meson ninja-build lzip
 
-#      - name: Fetch Bootlin aarch64 musl toolchain
-#        run: |
-#          mkdir -p "$HOME/bootlin"
-#          curl -fL --retry 3 "$BOOTLIN_URL" -o /tmp/bootlin.tar.xz
-#          tar -xJf /tmp/bootlin.tar.xz -C "$HOME/bootlin" --strip-components=1
-#          # Bootlin SDKs must be relocated after extraction
-#          "$HOME/bootlin/relocate-sdk.sh"
-#          echo "$HOME/bootlin/bin" >> "$GITHUB_PATH"
-#          ls "$HOME/bootlin/bin" | grep -- '-gcc$' || true
-
       - name: Build crosstool-NG
         run: |
           git clone --depth 1 --branch "$CT_NG_TAG" https://github.com/crosstool-ng/crosstool-ng "$HOME/ct-ng-src"
@@ -64,18 +53,17 @@ jobs:
         run: |
           mkdir -p "$HOME/src" "$RUNNER_TEMP/work"
           cp toolconf "$RUNNER_TEMP/work/toolconf"
+          cp -r patches "$RUNNER_TEMP/work/"
           cd "$RUNNER_TEMP/work"
           DEFCONFIG=toolconf ct-ng defconfig
           ct-ng olddefconfig
-          grep -E '^CT_(HOST|TARGET|CANADIAN|TOOLCHAIN_TYPE)' .config || true
 
       - name: Build toolchain
         working-directory: ${{ runner.temp }}/work
         env:
           CT_PREFIX: ${{ runner.temp }}/out
         run: |
-          set -o pipefail
-          ct-ng build.$(( $(nproc) + 2 )) 2>&1 | tail -n 5000 || { tail -n 200 build.log || true; exit 1; }
+          ct-ng build # Dont worry ct-ng logs it in build.log automatically
 
       - name: Package toolchain
         run: |
@@ -97,12 +85,15 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: citoolchain-build-log
-          path: ${{ runner.temp }}/work/build.log
+          path: |
+            ${{ runner.temp }}/work/build.log
+            ${{ runner.temp }}/work/.config
+            ${{ runner.temp }}/work/.build/**/config.log
+          include-hidden-files: true
           if-no-files-found: ignore
-          archive: false
 
       - name: Publish citoolchain
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: citoolchain
           path: dist/
